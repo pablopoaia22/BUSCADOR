@@ -1,0 +1,24 @@
+{
+  "_comentario": "Regras: alerta quando o TOTAL pago no parcelado sem juros fica abaixo de preco_maximo e o numero de parcelas sem juros e pelo menos parcelas_minimas.",
+  "regras": [
+    { "preco_maximo": 4000, "parcelas_minimas": 15 },
+    { "preco_maximo": 3500, "parcelas_minimas": 12 }
+  ],
+  "lojas_ativas": [
+    "mercadolivre",
+    "amazon",
+    "magalu",
+    "casasbahia",
+    "pontofrio",
+    "kabum",
+    "americanas",
+    "carrefour"
+  ],
+  "preco_minimo_console": 1500,
+  "aceitar_usados": false,
+  "intervalo_entre_varreduras_min": 3,
+  "realertar_mesma_oferta_apos_horas": 6,
+  "avisar_loja_com_falha_apos_varreduras": 8,
+  "resumo_diario_hora": 8,
+  "max_paginas_de_produto_por_varredura": 8
+}
