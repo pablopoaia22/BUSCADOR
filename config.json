@@ -14,7 +14,7 @@
     "americanas",
     "carrefour"
   ],
-  "preco_minimo_console": 1500,
+  "preco_minimo_console": 2000,
   "aceitar_usados": false,
   "intervalo_entre_varreduras_min": 3,
   "realertar_mesma_oferta_apos_horas": 6,
