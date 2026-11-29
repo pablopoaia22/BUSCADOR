@@ -155,43 +155,57 @@ def melhor_na_pagina(txt: str, preco_ref: float) -> Parcelamento | None:
 # ----------------------------------------------------------- é um PS5? ----
 
 RE_PS5 = re.compile(r"\b(?:ps ?5|playstation ?5|playstation (?:slim|pro|digital))\b")
-RE_ACESSORIO_INICIO = re.compile(
-    r"^\W*(?:controle|dualsense|capa|case|suporte|skin|adesivo|pelicula|base|dock|carregador|cooler|"
-    r"ventilador|ventoinha|unidade|leitor|drive|caixa|tampa|faceplate|headset|fone|oculos|jogo|game\b|"
-    r"cabo|hd\b|ssd|bolsa|mochila|volante|pedal|estacao|pedestal|placa|fonte|peca|carcaca|botao|"
-    r"analogico|gatilho|grip|protetor|filtro|tela|cartao|gift|assinatura|vale|kit (?:de )?"
-    r"(?:capa|skin|adesivo|controle|carregador|suporte|cabo))"
-)
+
+# O PS5 tem que ser o ASSUNTO do título. Antes da 1ª menção a "PS5/PlayStation 5" só podem vir
+# estas palavras ("Console Sony PlayStation 5…", "Kit Console PS5…", "Sony PlayStation 5…").
+# Em jogos e acessórios o PS5 aparece no fim ("… - PlayStation 5", "… para PS5", "… for PS5").
+PREFIXO_PERMITIDO = {
+    "console", "consola", "consoles", "video", "videogame", "game", "sony", "kit", "combo", "pacote",
+    "bundle", "junte", "novo", "nova", "lancamento", "oferta", "promocao", "black", "friday", "de", "do",
+    "da", "com", "o", "a", "um", "1", "original", "lacrado", "lacrada", "oficial", "nacional",
+}
 RE_EXCLUI_SEMPRE = re.compile(
-    r"\b(?:vr ?2|psvr|realidade virtual|portal|controle remoto|console remoto|caixa vazia|"
-    r"somente (?:a )?caixa|sem (?:o )?console|nao acompanha (?:o )?console|defeito|retirada de pecas|"
-    r"leia a descricao|replica|similar)\b"
+    r"\b(?:vr ?2|psvr|realidade virtual|portal|remoto|remote|caixa vazia|somente (?:a )?caixa|"
+    r"sem (?:o )?console|nao acompanha|defeito|retirada de pecas|leia a descricao|replica|similar|"
+    r"expansao|expansion|armazenamento|storage|upgrade|capa|skin|adesivo|pelicula|suporte|cooler|"
+    r"ventoinha|carregador|carregamento|faceplate|tampa|steelbook|collector|colecionador|limited run|"
+    r"trilogy|soundtrack|amiibo|gift ?card|cartao presente|assinatura|ps plus|playstation plus|"
+    r"controller|joystick|gamepad|headset|volante|camera|unidade de disco|leitor de disco)\b"
 )
 RE_USADO = re.compile(r"\b(?:usado|usada|seminovo|semi novo|semi-novo|recondicionado|vitrine|open box|mostruario)\b")
 RE_INDISPONIVEL = re.compile(r"indisponivel|esgotado|avise-me|avise me|sem estoque")
-RE_FORTE = re.compile(r"\b(?:825 ?gb|1 ?tb|2 ?tb|slim|pro|edicao digital|digital edition|midia fisica|com leitor|cfi[- ]?\d{3,})\b")
 RE_PALAVRA_CONSOLE = re.compile(r"\b(?:console|consola|video ?game)\b")
-RE_ACESSORIO_PALAVRA = re.compile(
-    r"\b(?:dualsense|controle|controller|joystick|gamepad|volante|headset|fone|carregador|suporte|capa|"
-    r"skin|cooler|ventoinha|cabo|bolsa|case|mochila|pelicula|adesivo|jogo|game)\b"
-)
-RE_FRACO = re.compile(r"\b(?:digital|disk|disco|standard|edicao|edition|bundle|pacote|kit|combo)\b")
+RE_ARMAZENAMENTO = re.compile(r"\b(?:825 ?gb|1 ?tb|2 ?tb)\b")
+RE_MODELO = re.compile(r"\b(?:slim|pro|digital|standard|disk|disco|midia fisica|com leitor|cfi[- ]?\d{3,}\w*)\b")
+# palavras de acessório/jogo: só aceitas se o título também tiver "console" ou o armazenamento
+# (ex.: "Console PS5 … + Controle + 2 Jogos" é console; "PS5 Controle Edge" não é)
+RE_ACESSORIO_PALAVRA = re.compile(r"\b(?:dualsense|controles?|jogos?|games?|fone|cabo|bolsa|case|mochila|edition|edicao)\b")
+SO_ENFEITE = {"branco", "branca", "preto", "preta", "cor", "white", "black", "novo", "nova", "original",
+              "lacrado", "lacrada", "nacional", "sony", "br", "modelo", "2024", "2025", "2026"}
 
 
 def eh_console_ps5(titulo: str, aceitar_usados: bool = False) -> bool:
     t = normalizar(titulo)
-    if not RE_PS5.search(t):
+    m = RE_PS5.search(t)
+    if not m:
         return False
-    if RE_ACESSORIO_INICIO.search(t) or RE_EXCLUI_SEMPRE.search(t):
+    if any(p not in PREFIXO_PERMITIDO for p in re.findall(r"[a-z0-9]+", t[: m.start()])):
+        return False  # tem outra coisa antes do "PS5": é jogo/acessório "para PS5"
+    if RE_EXCLUI_SEMPRE.search(t):
         return False
     if not aceitar_usados and RE_USADO.search(t):
         return False
-    if RE_FORTE.search(t):
-        return True
     tem_console = bool(RE_PALAVRA_CONSOLE.search(t))
-    if RE_ACESSORIO_PALAVRA.search(t) and not tem_console:
-        return False
-    return tem_console or bool(RE_FRACO.search(t))
+    tem_armaz = bool(RE_ARMAZENAMENTO.search(t))
+    if RE_ACESSORIO_PALAVRA.search(t) and not (tem_console or tem_armaz):
+        # "edição digital" é modelo de console, não jogo
+        sem_modelo = re.sub(r"\bedicao digital\b|\bdigital edition\b", " ", t)
+        if RE_ACESSORIO_PALAVRA.search(sem_modelo):
+            return False
+    if tem_console or tem_armaz or RE_MODELO.search(t):
+        return True
+    resto = set(re.findall(r"[a-z0-9]+", t[m.end():]))
+    return resto <= SO_ENFEITE  # "Sony PlayStation 5" puro
 
 
 # --------------------------------------------------------------- oferta ----
